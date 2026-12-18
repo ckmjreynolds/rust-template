@@ -1,0 +1,5 @@
+[env]
+# Initial development: tests are written ahead of the code, so early failures say nothing about real bugs. Don't write
+# `proptest-regressions/` files on failure. Remove (and the .gitignore entry) once the code settles, so CI replays
+# persisted failure seeds.
+PROPTEST_DISABLE_FAILURE_PERSISTENCE = "1"

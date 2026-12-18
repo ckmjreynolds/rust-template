@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+`{{project-name}}`: {{description}}
+
+## Template
+
+Generated on {{generated}} from the `rust-template` cargo-generate template
+(<https://github.com/ckmjreynolds/rust-template>). The
+tooling came from there: `build.sh`, `coverage.sh`, `bacon.toml`, `.github/`, `.cargo/`, `.config/`, `clippy.toml`,
+`deny.toml`, `.rustfmt.toml`, the lints and profiles in `Cargo.toml`, `CONTRIBUTING.md`, and the generic parts of this
+file. When a change to one of them isn't specific to this project (a fix, a new check, a better default), say so and
+suggest carrying it over to the template; don't edit the template unless asked. Template changes made after
+generation are not applied here: to sync, diff against a fresh `cargo generate` of the template.
+
+## Layout
+
+- A single {% if kind == "lib" %}library{% else %}binary{% endif %} crate: `src/`, {% if kind == "lib" %}public-API tests in `tests/`, Divan benchmarks in `benches/`{% else %}tests that run the built binary in `tests/`{% endif %}.
+- Dependency versions, package metadata, and lints live in `Cargo.toml`. Dependencies keep `default-features = false`
+  and enable features explicitly.
+- `docs/rust-guidelines.txt` — Microsoft's Pragmatic Rust Guidelines, which this project follows. Lint and
+  doc comments reference guideline IDs like `M-CANONICAL-DOCS`; grep this file for an ID to see the rule.
+
+## Commands
+
+`./build.sh` is both the local pre-push gate and the CI entry point — each CI job runs exactly one step, so
+change commands in `build.sh`, not in `.github/workflows/ci.yml`.
+
+```sh
+./build.sh                # all steps: outdated fmt lint doc msrv cov deny package (cov doubles as the test run)
+./build.sh lint doc       # clippy / rustdoc on stable with -Dwarnings
+./build.sh test [tc]      # nextest{% if kind == "lib" %} + doctests{% endif %}, on stable or the given toolchain (e.g. beta, {{msrv}})
+./build.sh cov            # nightly llvm-cov (branch coverage), writes lcov.info
+./coverage.sh [--fresh]   # open HTML coverage report from the last cov run
+{% if kind == "lib" %}./build.sh bench          # local Divan wall-clock benchmarks (not in `all`)
+{% endif %}bacon                     # watch loop: nextest by default; `c` clippy-dev, `C` clippy-all{% if kind == "lib" %}, `T` doctests, `b` benches{% endif %}
+```
+
+`bacon`'s quiet jobs silence the not-finished-yet lints (dead code, missing docs, …) while writing code; `C` shows
+what CI sees.
+{% if kind == "lib" %}
+Benchmarks use Divan via `codspeed-divan-compat` (renamed to `divan` in `Cargo.toml`). CI's `benchmarks` job
+builds them with `./build.sh codspeed` and CodSpeed runs them in simulation mode, flagging regressions per PR
+against `main`. Benches are external crates and see only the public API; one that needs `pub(crate)` internals
+reaches them through wrapper functions in a `{{crate_name}}::__bench` module gated on an unpublished-API `bench`
+feature, and that `[[bench]]` then needs `required-features = ["bench"]`.
+{% endif %}
+Single test: `cargo nextest run <filter>`.{% if kind == "lib" %} nextest does not run doctests — use `cargo test --doc`.{% endif %}
+`fmt` rewrites files locally and only checks under `CI=1`. Profiling build: `cargo build --profile profiling`
+(release + debug info).
+
+## Conventions that bite
+
+- **Unused dependencies fail CI** (`[lints.cargo] unused_dependencies`, an error under `-Dwarnings`). Planned
+  dependencies stay commented out in `Cargo.toml` until the change that first uses them.
+- Clippy `pedantic` + selected `restriction`/`nursery` lints are on; warnings are errors on stable. Override
+  a lint locally with `#[expect(lint, reason = "...")]` — `#[allow]` is itself linted. Crate-level lint
+  changes go only under the "custom opt-outs / opt-ins" markers in `Cargo.toml`, each with a reason.
+- `unsafe_code = "forbid"`: no `unsafe` anywhere (`forbid` can't be overridden with `#[expect]`).
+  `missing_docs` and `unreachable_pub` warn: internal items are `pub(crate)`.
+- The crate root carries the `coverage_nightly` cfg_attr boilerplate; test modules and test-only helpers use
+  `#[cfg_attr(coverage_nightly, coverage(off))]`.
+- Tests: {% if kind == "lib" %}tests using only the public API go in `tests/`, not `mod tests`; {% endif %}`proptest` is available for
+  property tests{% if kind == "bin" %} (uncomment it in `Cargo.toml`){% endif %}. Cover edge cases.
+- MSRV is `rust-version` in `Cargo.toml` ({{msrv}}); `build.sh` reads it from there, but CI's test matrix and
+  CONTRIBUTING.md repeat it, so change all three together.
+- Mark performance-sensitive code (e.g. `// AUTOVECTORIZED: Don't touch without benchmarking!`); algorithmic
+  changes need {% if kind == "lib" %}benchmarks or {% endif %}reasoning.
+- rustfmt: `max_width = 120`, `use_small_heuristics = "Max"`.
+- `cargo-deny`: only MIT/Apache-2.0 licenses, crates.io only, no wildcard versions.
+- Release-bound changes add an entry under `[Unreleased]` in `CHANGELOG.md`.

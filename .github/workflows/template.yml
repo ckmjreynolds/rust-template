@@ -1,0 +1,58 @@
+# The template's own CI (not copied into generated projects): generate each variant, then run its full ./build.sh.
+name: Template
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Weekly: catches upstream breakage (new stable lints, RustSec advisories, tool releases) while the template is idle.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: template-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  generate:
+    name: Generate and build (${{ matrix.kind }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [lib, bin]
+    steps:
+      - uses: actions/checkout@v7
+      # The init hook sets the MSRV to the current stable, so stable doubles as the MSRV toolchain.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-generate,cargo-nextest,cargo-llvm-cov,cargo-deny
+      # The init hook reads the copyright holder and security contact from git.
+      - run: |
+          git config --global user.name "Template CI"
+          git config --global user.email "ci@example.com"
+      - name: Generate
+        run: >-
+          cargo generate --path "$GITHUB_WORKSPACE" --destination "$RUNNER_TEMP" --name smoke
+          --allow-commands --silent --vcs none
+          -d kind=${{ matrix.kind }} -d description="Smoke test." -d github_user=example
+      - name: Build
+        working-directory: ${{ runner.temp }}/smoke
+        env:
+          CI: "1"
+        run: ./build.sh

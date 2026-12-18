@@ -1,0 +1,112 @@
+# Contributing
+
+Thanks for your interest in contributing to `{{project-name}}`!
+
+## How decisions are made (technical merit)
+
+All discussions and changes are evaluated on technical merit: correctness, tests,
+clarity, performance, API design, maintainability, and documentation. Decisions
+are not based on who proposes a change. Please keep threads focused on the work
+at hand and support claims with evidence (tests, benchmarks, minimal repros, or
+references).
+
+## Repository layout
+
+- `src/`: the {% if kind == "lib" %}library{% else %}binary{% endif %}.
+- `tests/`: tests that use only the {% if kind == "lib" %}public API{% else %}built binary{% endif %}.
+{% if kind == "lib" %}- `benches/`: Divan benchmarks.
+{% endif %}- `docs/rust-guidelines.txt`: the coding guidelines this project follows.
+
+Package metadata, dependency versions, and lints live in `Cargo.toml`.
+
+## Setup
+
+You need [rustup](https://rustup.rs) and these toolchains and tools:
+
+```sh
+rustup toolchain install stable nightly
+rustup toolchain install {{msrv}}                   # the MSRV: `rust-version` in Cargo.toml
+rustup component add llvm-tools-preview --toolchain nightly
+cargo install --locked cargo-nextest cargo-llvm-cov cargo-deny
+cargo install --locked cargo-outdated bacon      # optional
+{% if kind == "lib" %}cargo install --locked cargo-codspeed            # optional: only CI needs it
+{% endif %}```
+
+## Checking your change
+
+Run `./build.sh` before opening a pull request. CI runs the same script, one step
+per job, so a clean local run means CI will pass the same checks. You can also run
+single steps:
+
+```sh
+./build.sh lint doc       # clippy and rustdoc, warnings are errors
+./build.sh test           # nextest{% if kind == "lib" %} + doctests{% endif %} on stable
+./build.sh test beta      # ... or on another toolchain
+./build.sh cov            # instrumented test run, writes lcov.info
+./coverage.sh             # open the HTML coverage report from the last run
+{% if kind == "lib" %}./build.sh bench          # Divan benchmarks, wall-clock (not part of the default run)
+{% endif %}```
+
+The full list of steps is at the top of `build.sh`. For a watch loop, run `bacon`:
+`t` runs nextest{% if kind == "lib" %}, `T` runs the doctests{% endif %}.
+
+{% if kind == "lib" %}## Benchmarks
+
+Benchmarks live in `benches/` and use [Divan](https://docs.rs/divan) (through
+`codspeed-divan-compat`, imported as `divan`). Local runs measure wall-clock time; in CI,
+[CodSpeed](https://codspeed.io) runs them on every PR and flags regressions against `main`.
+
+Benches are separate crates and only see the public API. To benchmark crate internals, add a
+wrapper function to `{{crate_name}}::__bench` in `src/lib.rs` (compiled only with the `bench` feature),
+and give each `[[bench]]` target `required-features = ["bench"]`.
+
+{% endif %}## What we look for
+
+### Correctness and tests
+
+- Bug fixes include a regression test when reasonable.
+- New behavior comes with tests for its edge cases.
+- Prefer property tests (`proptest`) where an invariant can be stated.
+{% if kind == "lib" %}- Tests that only use the public API go under `tests/`, not in `mod tests`.{% endif %}
+- Tests check behavior, not restated constants or a copy of the implementation.
+
+### Style and lints
+
+- Formatting is enforced by `rustfmt`, and clippy warnings are errors.
+- The lint set in `Cargo.toml` follows the guidelines. Project-specific changes go
+  only under the "custom opt-outs / opt-ins" markers, each with a reason.
+- Override a lint locally with `#[expect(..., reason = "...")]`, not `#[allow]`.
+- `unsafe` code is forbidden.
+
+### Performance
+
+Performance matters:
+
+- Avoid unnecessary allocations and cloning.
+{% if kind == "lib" %}- Prefer iterator-friendly APIs when possible.
+{% endif %}- If you change algorithms or invariants, include {% if kind == "lib" %}benchmarks or {% endif %}reasoning. For
+  profiling, build with `cargo build --profile profiling` (release plus debug info).
+
+{% if kind == "lib" %}### Public API
+
+- Changes to the public API should be clearly motivated and documented.
+- Every public item has documentation; consider adding an example.
+
+{% endif %}## Commit and PR guidance
+
+- Keep PRs focused (one logical change).
+- Include a clear description:
+  - What changed and why
+  - How it was tested
+  - Any trade-offs
+
+## Release-related changes
+
+If your PR is intended to ship in the next release, please also:
+
+- Note whether it is breaking/change/add/fix/perf/docs.
+- Add an entry under `[Unreleased]` in `CHANGELOG.md`.
+
+## Security issues
+
+Please do not open public issues for security vulnerabilities. Follow the instructions in `SECURITY.md`.

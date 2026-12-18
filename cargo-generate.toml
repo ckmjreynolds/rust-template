@@ -1,0 +1,35 @@
+# cargo-generate template: https://cargo-generate.github.io/cargo-generate/
+#
+#   cargo generate ckmjreynolds/rust-template --name my-crate              # a library
+#   cargo generate ckmjreynolds/rust-template --name my-tool -d kind=bin   # a binary
+#
+# See .github/README.md for what is templated and why. Files GitHub would act on in this repo (workflows, dependabot, issue
+# forms, README, licenses, …) carry a `.liquid` suffix, which cargo-generate strips.
+
+[template]
+cargo_generate_version = ">=0.23"
+# Not part of the generated project.
+ignore = [".github/README.md", "LICENSE", ".github/workflows/template.yml", ".git"]  # not hooks/: ignoring it deletes the scripts before they run; post.rhai removes it
+# Copied verbatim, never rendered: they contain `{{`/`{%` that Liquid would try to parse.
+exclude = ["docs/rust-guidelines.txt"]
+
+[hooks]
+# Fills msrv, year, copyright_holder and email from this machine (runs `rustc`, `date` and `git`), and kind for `--lib`.
+init = ["hooks/init.rhai"]
+# Writes Cargo.lock (build.sh passes `--locked`) and downloads the current docs/rust-guidelines.txt (runs `cargo`, `curl`).
+post = ["hooks/post.rhai"]
+
+[placeholders]
+# Not the built-in `crate_type`: that is always set and defaults to "bin", so `--bin` and no flag look alike.
+kind = { type = "string", prompt = "Library or binary?", choices = ["lib", "bin"], default = "lib" }
+description = { type = "string", prompt = "One-line description?" }
+github_user = { type = "string", prompt = "GitHub user or organization?" }
+
+[conditional.'kind == "lib"']
+ignore = ["src/main.rs", "tests/cli.rs"]
+
+[conditional.'kind == "lib"'.placeholders]
+category = { type = "string", prompt = "crates.io category slug (https://crates.io/category_slugs)?", default = "algorithms" }
+
+[conditional.'kind == "bin"']
+ignore = ["src/lib.rs", "tests/api.rs", "benches"]
