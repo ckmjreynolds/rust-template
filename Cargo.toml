@@ -104,6 +104,9 @@ unneeded_field_pattern = "warn"
 unused_result_ok = "warn"
 too_long_first_doc_paragraph = "warn"
 
+# May cause issues with structured logging otherwise.
+literal_string_with_formatting_args = "allow"
+
 # Define custom opt-outs / opt-ins here:
 # ======================================
 # M-LINT-OVERRIDE-EXPECT: overrides use `#[expect]`, which goes stale loudly; `#[allow]` does not.
