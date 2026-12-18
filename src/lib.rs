@@ -1,5 +1,5 @@
 //! {{description}}
-#![cfg_attr(coverage_nightly, feature(coverage_attribute))]
+#![cfg_attr(all(coverage_nightly, test), feature(coverage_attribute))]
 
 /// Adds two numbers. Placeholder: replace with the crate's real API.
 ///
