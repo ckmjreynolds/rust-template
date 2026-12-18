@@ -15,6 +15,7 @@ pub const fn add(left: u64, right: u64) -> u64 {
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     // Internals are tested here; tests that need only the public API go in `tests/`.
     #[test]
